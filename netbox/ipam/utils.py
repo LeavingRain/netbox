@@ -340,11 +340,11 @@ def get_prefix_address_pool(prefix, page=1, page_size=1024):
             ip_id = ip_address.pk
         elif any(start <= address_number <= end for start, end in populated_ranges):
             state = 'unavailable'
-            reason = 'Marked populated'
+            reason = _('Marked populated')
             ip_id = None
         elif not (int(usable_first) <= address_number <= int(usable_last)):
             state = 'unavailable'
-            reason = 'Network address' if address_number == network.first else 'Broadcast address'
+            reason = _('Network address') if address_number == network.first else _('Broadcast address')
             ip_id = None
         else:
             state = 'available'

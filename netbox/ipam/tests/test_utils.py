@@ -18,9 +18,9 @@ class AddressPoolTestCase(TestCase):
         self.assertEqual(pool['blocks'][0]['label'], '0')
         self.assertEqual(pool['blocks'][-1]['label'], '255')
         self.assertEqual(pool['blocks'][0]['state'], 'unavailable')
-        self.assertEqual(pool['blocks'][0]['reason'], 'Network address')
+        self.assertEqual(str(pool['blocks'][0]['reason']), 'Network address')
         self.assertEqual(pool['blocks'][-1]['state'], 'unavailable')
-        self.assertEqual(pool['blocks'][-1]['reason'], 'Broadcast address')
+        self.assertEqual(str(pool['blocks'][-1]['reason']), 'Broadcast address')
         self.assertEqual(pool['blocks'][1]['state'], 'available')
 
     def test_used_and_populated(self):
@@ -32,7 +32,7 @@ class AddressPoolTestCase(TestCase):
         self.assertEqual(blocks['5']['ip_id'], ip.pk)
         for label in ('10', '11', '12'):
             self.assertEqual(blocks[label]['state'], 'unavailable')
-            self.assertEqual(blocks[label]['reason'], 'Marked populated')
+            self.assertEqual(str(blocks[label]['reason']), 'Marked populated')
         self.assertEqual(blocks['13']['state'], 'available')
 
     def test_duplicate_ip_uses_lowest_pk(self):

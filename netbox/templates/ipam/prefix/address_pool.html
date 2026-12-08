@@ -17,14 +17,14 @@
 
 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
   <div>
-    <span class="address-pool-legend"><span class="address-pool-swatch"></span>Available</span>
-    <span class="address-pool-legend"><span class="address-pool-swatch used"></span>Used</span>
-    <span class="address-pool-legend"><span class="address-pool-swatch unavailable"></span>Unavailable</span>
+    <span class="address-pool-legend"><span class="address-pool-swatch"></span>{% trans "Available" %}</span>
+    <span class="address-pool-legend"><span class="address-pool-swatch used"></span>{% trans "Used" %}</span>
+    <span class="address-pool-legend"><span class="address-pool-swatch unavailable"></span>{% trans "Unavailable" %}</span>
   </div>
   <div class="text-muted">
-    Page {{ pool.page }} of {{ pool.total_pages }} ·
+    {% blocktrans with page=pool.page total=pool.total_pages %}Page {{ page }} of {{ total }}{% endblocktrans %} ·
     {{ pool.page_first_address }} – {{ pool.page_last_address }}
-    ({{ pool.total_addresses }} addresses)
+    ({% blocktrans count counter=pool.total_addresses %}{{ counter }} address{% plural %}{{ counter }} addresses{% endblocktrans %})
   </div>
 </div>
 
@@ -32,17 +32,17 @@
   {% for block in pool.blocks %}
     {% if block.state == 'used' and perms.ipam.view_ipaddress %}
       <a class="address-cell used" href="{% url 'ipam:ipaddress' pk=block.ip_id %}"
-         title="{{ block.address }} — Used">{{ block.label }}</a>
+         title="{{ block.address }} — {% trans 'Used' %}">{{ block.label }}</a>
     {% elif block.state == 'used' %}
-      <span class="address-cell used" title="{{ block.address }} — Used">{{ block.label }}</span>
+      <span class="address-cell used" title="{{ block.address }} — {% trans 'Used' %}">{{ block.label }}</span>
     {% elif block.state == 'unavailable' %}
       <span class="address-cell unavailable"
-            title="{{ block.address }} — Unavailable ({{ block.reason }})">{{ block.label }}</span>
+            title="{{ block.address }} — {% trans 'Unavailable' %} ({{ block.reason }})">{{ block.label }}</span>
     {% elif perms.ipam.add_ipaddress %}
-      <a class="address-cell" title="{{ block.address }} — Available"
+      <a class="address-cell" title="{{ block.address }} — {% trans 'Available' %}"
          href="{% url 'ipam:ipaddress_add' %}?address={{ block.address }}/{{ object.prefix.prefixlen }}&vrf={{ object.vrf.pk|default:'' }}&tenant_group={{ object.tenant.group.pk|default:'' }}&tenant={{ object.tenant.pk|default:'' }}&return_url={{ request.get_full_path|urlencode }}">{{ block.label }}</a>
     {% else %}
-      <span class="address-cell" title="{{ block.address }} — Available">{{ block.label }}</span>
+      <span class="address-cell" title="{{ block.address }} — {% trans 'Available' %}">{{ block.label }}</span>
     {% endif %}
   {% endfor %}
 </div>
@@ -50,14 +50,14 @@
 {% if pool.total_pages > 1 %}
 <nav class="mt-3 d-flex align-items-center gap-2">
   <a class="btn btn-sm btn-outline-secondary{% if pool.page == 1 %} disabled{% endif %}"
-     href="?page={{ pool.page|add:'-1' }}">Previous</a>
-  <span class="text-muted">Page {{ pool.page }} of {{ pool.total_pages }}</span>
+     href="?page={{ pool.page|add:'-1' }}">{% trans "Previous" %}</a>
+  <span class="text-muted">{% blocktrans with page=pool.page total=pool.total_pages %}Page {{ page }} of {{ total }}{% endblocktrans %}</span>
   <a class="btn btn-sm btn-outline-secondary{% if pool.page == pool.total_pages %} disabled{% endif %}"
-     href="?page={{ pool.page|add:'1' }}">Next</a>
+     href="?page={{ pool.page|add:'1' }}">{% trans "Next" %}</a>
   <form method="get" class="d-flex gap-1 ms-2">
     <input type="number" name="page" min="1" max="{{ pool.total_pages }}" value="{{ pool.page }}"
-           class="form-control form-control-sm" style="width: 90px;">
-    <button type="submit" class="btn btn-sm btn-outline-secondary">Go</button>
+           class="form-control form-control-sm" style="width: 90px;" aria-label="{% trans 'Page' %}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">{% trans "Go" %}</button>
   </form>
 </nav>
 {% endif %}

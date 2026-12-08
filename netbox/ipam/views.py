@@ -968,7 +968,7 @@ class PrefixAddressPoolView(generic.ObjectView):
     queryset = Prefix.objects.all()
     template_name = 'ipam/prefix/address_pool.html'
     tab = ViewTab(
-        label='Address Pool',
+        label=_('Address Pool'),
         visible=lambda obj: obj.prefix.version == 4,
         weight=750,
         permission='ipam.view_prefix',
