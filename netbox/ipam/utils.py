@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 
 import netaddr
@@ -17,6 +18,7 @@ __all__ = (
     'annotate_ip_space',
     'expand_port_mapping',
     'get_next_available_prefix',
+    'get_prefix_address_pool',
     'group_port_mapping_rows',
     'group_port_mappings',
     'legacy_protocol_and_ports',
@@ -284,6 +286,88 @@ def get_next_available_prefix(ipset, prefix_size):
             ipset.remove(allocated_prefix)
             return allocated_prefix
     return None
+
+
+def get_prefix_address_pool(prefix, page=1, page_size=1024):
+    """
+    Return one page of address-pool block data for an IPv4 Prefix.
+
+    Each block represents one address in the prefix, with its state determined
+    by existing IP addresses, populated IP ranges, and the prefix's usable
+    bounds. The page number is clamped to the valid range.
+    """
+    network = netaddr.IPNetwork(prefix.prefix)
+    if network.version != 4:
+        raise ValueError('Address pool is only supported for IPv4 prefixes')
+
+    total_addresses = network.size
+    total_pages = max(1, math.ceil(total_addresses / page_size))
+    try:
+        page = int(page)
+    except (TypeError, ValueError):
+        page = 1
+    page = min(max(page, 1), total_pages)
+
+    start_offset = (page - 1) * page_size
+    end_offset = min(start_offset + page_size, total_addresses) - 1
+    first_ip = netaddr.IPAddress(network.first + start_offset)
+    last_ip = netaddr.IPAddress(network.first + end_offset)
+
+    # Map each address on this page to its (lowest-pk) IP address record.
+    ip_addresses = {}
+    for ip in prefix.get_child_ips().filter(
+        address__host_between=(first_ip, last_ip)
+    ).order_by('pk'):
+        ip_addresses.setdefault(ip.address.ip, ip)
+
+    populated_ranges = [
+        (int(ip_range.start_address.ip), int(ip_range.end_address.ip))
+        for ip_range in prefix.get_child_ranges(mark_populated=True)
+    ]
+
+    usable_first, usable_last = prefix.usable_ip_bounds
+    octet_count = max(1, math.ceil((32 - network.prefixlen) / 8))
+
+    blocks = []
+    for offset in range(start_offset, end_offset + 1):
+        address_number = network.first + offset
+        address = netaddr.IPAddress(address_number)
+        ip_address = ip_addresses.get(address)
+
+        if ip_address is not None:
+            state = 'used'
+            reason = ''
+            ip_id = ip_address.pk
+        elif any(start <= address_number <= end for start, end in populated_ranges):
+            state = 'unavailable'
+            reason = _('Marked populated')
+            ip_id = None
+        elif not (int(usable_first) <= address_number <= int(usable_last)):
+            state = 'unavailable'
+            reason = _('Network address') if address_number == network.first else _('Broadcast address')
+            ip_id = None
+        else:
+            state = 'available'
+            reason = ''
+            ip_id = None
+
+        blocks.append({
+            'address': str(address),
+            'label': '.'.join(str(address).split('.')[-octet_count:]),
+            'state': state,
+            'reason': reason,
+            'ip_id': ip_id,
+        })
+
+    return {
+        'page': page,
+        'total_pages': total_pages,
+        'page_size': page_size,
+        'total_addresses': total_addresses,
+        'page_first_address': str(first_ip),
+        'page_last_address': str(last_ip),
+        'blocks': blocks,
+    }
 
 
 def parse_inet_addresses(value):

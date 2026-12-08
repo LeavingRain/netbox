@@ -1,0 +1,10 @@
+ARG FROM=netboxcommunity/netbox:v4.7-5.1.2
+FROM ${FROM}
+
+COPY --chown=netbox:root netbox/ipam/utils.py /opt/netbox/netbox/ipam/utils.py
+COPY --chown=netbox:root netbox/ipam/views.py /opt/netbox/netbox/ipam/views.py
+COPY --chown=netbox:root netbox/templates/ipam/prefix/address_pool.html /opt/netbox/netbox/templates/ipam/prefix/address_pool.html
+
+RUN find /opt/netbox/netbox/ipam/__pycache__ -name 'utils*.pyc' -delete 2>/dev/null; \
+    find /opt/netbox/netbox/ipam/__pycache__ -name 'views*.pyc' -delete 2>/dev/null; \
+    true

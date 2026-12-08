@@ -2,6 +2,7 @@ import django_filters
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Prefetch
 from django.db.models.expressions import RawSQL
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -36,7 +37,7 @@ from .choices import PrefixStatusChoices
 from .constants import *
 from .models import *
 from .ui import panels
-from .utils import add_available_vlans, add_requested_prefixes, annotate_ip_space
+from .utils import add_available_vlans, add_requested_prefixes, annotate_ip_space, get_prefix_address_pool
 
 #
 # VRFs
@@ -960,6 +961,27 @@ class PrefixIPAddressesView(ChildAvailabilityMixin, generic.ObjectChildrenView):
             'bulk_querystring': f"vrf_id={instance.vrf.pk if instance.vrf else '0'}&parent={instance.prefix}",
             'first_available_ip': instance.get_first_available_ip(),
         }
+
+
+@register_model_view(Prefix, 'address_pool', path='address-pool')
+class PrefixAddressPoolView(generic.ObjectView):
+    queryset = Prefix.objects.all()
+    template_name = 'ipam/prefix/address_pool.html'
+    tab = ViewTab(
+        label=_('Address Pool'),
+        visible=lambda obj: obj.prefix.version == 4,
+        weight=750,
+        permission='ipam.view_prefix',
+    )
+
+    def get_extra_context(self, request, instance):
+        if instance.prefix.version != 4:
+            raise Http404
+        try:
+            page = int(request.GET.get('page', 1))
+        except (TypeError, ValueError):
+            page = 1
+        return {'pool': get_prefix_address_pool(instance, page=page)}
 
 
 @register_model_view(Prefix, 'add', detail=False)

@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.contenttypes.models import ContentType
 from django.db.backends.postgresql.psycopg_any import NumericRange
-from django.test import RequestFactory, override_settings, tag
+from django.test import RequestFactory, TestCase, override_settings, tag
 from django.urls import reverse
 from netaddr import IPNetwork
 
@@ -20,7 +20,7 @@ from ipam.utils import AvailableIPSpace
 from ipam.views import AggregatePrefixesView, PrefixPrefixesView
 from netbox.choices import CSVDelimiterChoices, ImportFormatChoices
 from tenancy.models import Tenant
-from users.models import Group, ObjectPermission, Owner
+from users.models import Group, ObjectPermission, Owner, User
 from utilities.testing import ViewTestCases, create_tags, post_data
 
 
@@ -3094,3 +3094,54 @@ class ServiceTestCase(ViewTestCases.PrimaryObjectViewTestCase):
         # Service 2 (was tcp/102): remove is a no-op, udp/53 added
         service2 = Service.objects.get(pk=services[1].pk)
         self.assertEqual(service2.port_mappings, ['tcp/102', 'udp/53'])
+
+
+class PrefixAddressPoolViewTestCase(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.prefix = Prefix.objects.create(prefix='10.0.0.0/24')
+        cls.ip = IPAddress.objects.create(address='10.0.0.5/24')
+        IPRange.objects.create(
+            start_address=IPNetwork('10.0.0.10/24'), end_address=IPNetwork('10.0.0.12/24'), mark_populated=True)
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='pooluser', password='testpass', is_superuser=True)
+        self.client.force_login(self.user)
+
+    def test_tab_and_blocks(self):
+        response = self.client.get(reverse('ipam:prefix_address_pool', kwargs={'pk': self.prefix.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Address Pool')
+        self.assertContains(response, reverse('ipam:ipaddress', kwargs={'pk': self.ip.pk}))
+        self.assertContains(response, 'Page 1 of 1')
+
+    def test_pagination_query(self):
+        prefix = Prefix.objects.create(prefix='10.1.0.0/19')
+        response = self.client.get(
+            reverse('ipam:prefix_address_pool', kwargs={'pk': prefix.pk}) + '?page=8')
+        self.assertContains(response, 'Page 8 of 8')
+        self.assertContains(response, '10.1.31.255')
+
+    def test_invalid_page_does_not_error(self):
+        response = self.client.get(
+            reverse('ipam:prefix_address_pool', kwargs={'pk': self.prefix.pk}) + '?page=abc')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Page 1 of 1')
+
+    def test_ipv6_returns_404(self):
+        prefix6 = Prefix.objects.create(prefix='2001:db8::/64')
+        response = self.client.get(reverse('ipam:prefix_address_pool', kwargs={'pk': prefix6.pk}))
+        self.assertEqual(response.status_code, 404)
+
+    def test_permissions_hide_links(self):
+        user = User.objects.create_user(username='viewonly', password='testpass')
+        obj_perm = ObjectPermission(name='View prefixes', actions=['view'])
+        obj_perm.save()
+        obj_perm.users.add(user)
+        obj_perm.object_types.add(ObjectType.objects.get_for_model(Prefix))
+        self.client.force_login(user)
+        response = self.client.get(reverse('ipam:prefix_address_pool', kwargs={'pk': self.prefix.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, reverse('ipam:ipaddress', kwargs={'pk': self.ip.pk}))
+        self.assertNotContains(response, 'ip-addresses/add/')
