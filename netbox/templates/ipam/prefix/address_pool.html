@@ -1,0 +1,64 @@
+{% extends 'generic/object.html' %}
+{% load i18n %}
+
+{% block content %}
+<style>
+  .address-pool-legend { display: inline-flex; align-items: center; gap: .4rem; margin-right: 1rem; }
+  .address-pool-swatch { width: 14px; height: 14px; border-radius: 2px; border: 1px solid rgba(128,128,128,.5); }
+  .address-pool-swatch.used { background: #198754; }
+  .address-pool-swatch.unavailable { background: #dc3545; }
+  .address-pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 3px; }
+  .address-cell { display: flex; align-items: center; justify-content: center; height: 34px;
+    font-family: var(--bs-font-monospace); font-size: 11px; border-radius: 3px;
+    border: 1px solid rgba(128,128,128,.35); text-decoration: none; color: var(--bs-body-color); }
+  .address-cell.used { background: #198754; border-color: #198754; color: #fff; }
+  .address-cell.unavailable { background: #dc3545; border-color: #dc3545; color: #fff; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <span class="address-pool-legend"><span class="address-pool-swatch"></span>Available</span>
+    <span class="address-pool-legend"><span class="address-pool-swatch used"></span>Used</span>
+    <span class="address-pool-legend"><span class="address-pool-swatch unavailable"></span>Unavailable</span>
+  </div>
+  <div class="text-muted">
+    Page {{ pool.page }} of {{ pool.total_pages }} ·
+    {{ pool.page_first_address }} – {{ pool.page_last_address }}
+    ({{ pool.total_addresses }} addresses)
+  </div>
+</div>
+
+<div class="address-pool-grid">
+  {% for block in pool.blocks %}
+    {% if block.state == 'used' and perms.ipam.view_ipaddress %}
+      <a class="address-cell used" href="{% url 'ipam:ipaddress' pk=block.ip_id %}"
+         title="{{ block.address }} — Used">{{ block.label }}</a>
+    {% elif block.state == 'used' %}
+      <span class="address-cell used" title="{{ block.address }} — Used">{{ block.label }}</span>
+    {% elif block.state == 'unavailable' %}
+      <span class="address-cell unavailable"
+            title="{{ block.address }} — Unavailable ({{ block.reason }})">{{ block.label }}</span>
+    {% elif perms.ipam.add_ipaddress %}
+      <a class="address-cell" title="{{ block.address }} — Available"
+         href="{% url 'ipam:ipaddress_add' %}?address={{ block.address }}/{{ object.prefix.prefixlen }}&vrf={{ object.vrf.pk|default:'' }}&tenant_group={{ object.tenant.group.pk|default:'' }}&tenant={{ object.tenant.pk|default:'' }}&return_url={{ request.get_full_path|urlencode }}">{{ block.label }}</a>
+    {% else %}
+      <span class="address-cell" title="{{ block.address }} — Available">{{ block.label }}</span>
+    {% endif %}
+  {% endfor %}
+</div>
+
+{% if pool.total_pages > 1 %}
+<nav class="mt-3 d-flex align-items-center gap-2">
+  <a class="btn btn-sm btn-outline-secondary{% if pool.page == 1 %} disabled{% endif %}"
+     href="?page={{ pool.page|add:'-1' }}">Previous</a>
+  <span class="text-muted">Page {{ pool.page }} of {{ pool.total_pages }}</span>
+  <a class="btn btn-sm btn-outline-secondary{% if pool.page == pool.total_pages %} disabled{% endif %}"
+     href="?page={{ pool.page|add:'1' }}">Next</a>
+  <form method="get" class="d-flex gap-1 ms-2">
+    <input type="number" name="page" min="1" max="{{ pool.total_pages }}" value="{{ pool.page }}"
+           class="form-control form-control-sm" style="width: 90px;">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Go</button>
+  </form>
+</nav>
+{% endif %}
+{% endblock content %}
